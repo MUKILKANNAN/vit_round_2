@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vehicle Health Dashboard</title>
+
+    <!-- Leaflet CSS - jsDelivr CDN without integrity (avoids Edge block) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Empty favicon to stop 404 spam -->
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+
+    <!-- Tailwind CDN (dev only) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+      html, body, #root { height: 100%; margin: 0; padding: 0; }
+      .leaflet-container { width: 100% !important; height: 100% !important; }
+    </style>
+  </head>
+  <body class="bg-gray-950 text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

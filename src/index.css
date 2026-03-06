@@ -1,0 +1,21 @@
+/* src/index.css – only custom styles, NO @tailwind lines */
+:root {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-primary: #7c3aed;
+  --color-accent: #a78bfa;
+  --color-bg: #0f001a;
+  --color-card: #1a0033;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: white;
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: 0;
+}
+
+.leaflet-container {
+  width: 100% !important;
+  height: 100% !important;
+}
