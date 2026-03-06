@@ -10,6 +10,25 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import { parse, differenceInDays, isValid } from 'date-fns';
 import 'leaflet/dist/leaflet.css';
 
+// src/App.jsx
+import PDFUpload from './components/PDFUpload';
+import PDFAnalysisList from './components/PDFAnalysisList';
+
+function App() {
+  const vehicleId = "vehicle_123"; // Get from your auth/context
+
+  return (
+    <div className="App">
+      {/* Your existing dashboard */}
+      
+      <div className="max-w-4xl mx-auto p-6">
+        <PDFUpload vehicleId={vehicleId} />
+        <PDFAnalysisList vehicleId={vehicleId} />
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [vehiclesData, setVehiclesData] = useState({});
   const [selectedVehicleId, setSelectedVehicleId] = useState('city_cruiser');
