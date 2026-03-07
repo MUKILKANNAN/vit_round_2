@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { db } from './firebase';
+import { db, firestore } from './firebase';
 import { ref, onValue } from 'firebase/database';
+import { collection, getDocs } from 'firebase/firestore';
 import { 
   Car, Gauge, ThermometerSun, BatteryMedium, Fuel, Volume2, FileUp, 
   Wrench, MapPin, Wifi, BarChart3, Trash2, AlertTriangle, X, RefreshCw 
@@ -19,15 +20,16 @@ function App() {
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [modalTab, setModalTab] = useState('diagnostics');
   const [learningRan, setLearningRan] = useState(false);
+  const [upcomingServices, setUpcomingServices] = useState([]);
 
-  // Load uploaded services
+  // LocalStorage for uploaded PDFs
   useEffect(() => {
     const saved = localStorage.getItem('uploadedServices');
     if (saved) {
       try {
         setUploadedServices(JSON.parse(saved));
       } catch (e) {
-        console.error('Error loading services:', e);
+        console.error("Error loading services:", e);
       }
     }
   }, []);
@@ -36,7 +38,7 @@ function App() {
     localStorage.setItem('uploadedServices', JSON.stringify(uploadedServices));
   }, [uploadedServices]);
 
-  // Firebase listener
+  // Firebase Realtime DB - vehicles
   useEffect(() => {
     const vehiclesRef = ref(db, 'vehicles');
     const unsubscribe = onValue(vehiclesRef, (snapshot) => {
@@ -44,6 +46,50 @@ function App() {
     });
     return () => unsubscribe();
   }, []);
+
+  // Upcoming & Overdue Maintenance (Firestore)
+  useEffect(() => {
+    if (activeRole !== 'Fleet Manager') return;
+
+    const fetchMaintenance = async () => {
+      try {
+        const intervalsSnap = await getDocs(collection(firestore, 'service_intervals'));
+        const intervals = intervalsSnap.docs.map(doc => doc.data());
+
+        const dueList = [];
+
+        Object.entries(vehiclesData).forEach(([id, veh]) => {
+          intervals.forEach(interval => {
+            if (interval.appliesTo === 'all' || (interval.appliesTo && interval.appliesTo.includes(id))) {
+              const lastKm = veh.lastServiceKm || 0;
+              const lastDate = veh.lastServiceDate ? new Date(veh.lastServiceDate) : null;
+
+              const dueKm = lastKm + (interval.mileageInterval || 0);
+              const dueDate = lastDate ? new Date(lastDate.getTime() + (interval.timeIntervalDays * 86400000)) : null;
+
+              const daysLeft = dueDate ? Math.ceil((dueDate - new Date()) / 86400000) : null;
+
+              dueList.push({
+                vehicle: veh.name || id.replace('_', ' '),
+                service: interval.serviceType,
+                dueKm,
+                dueDate: dueDate ? dueDate.toLocaleDateString() : null,
+                daysLeft,
+                overdue: daysLeft < 0,
+                urgent: daysLeft > 0 && daysLeft <= 30
+              });
+            }
+          });
+        });
+
+        setUpcomingServices(dueList);
+      } catch (err) {
+        console.error("Maintenance fetch error:", err);
+      }
+    };
+
+    fetchMaintenance();
+  }, [activeRole, vehiclesData]);
 
   const currentVehicle = vehiclesData[selectedVehicleId] || {};
   const tempThreshold = isHighway ? 105 : 100;
@@ -71,6 +117,7 @@ function App() {
 
   const getReminder = (dueStr) => {
     if (!dueStr || dueStr === "Not found") return { text: "No due date", color: "text-gray-400" };
+
     const datePart = dueStr.split('or')[0].trim();
     const formats = ['dd-MMMM-yyyy', 'dd-MMM-yyyy', 'dd-MM-yyyy', 'MMMM dd, yyyy', 'dd MMMM yyyy'];
     let dueDate = null;
@@ -80,7 +127,9 @@ function App() {
         if (isValid(dueDate)) break;
       } catch {}
     }
+
     if (!dueDate) return { text: "Invalid date", color: "text-red-400" };
+
     const daysLeft = differenceInDays(dueDate, new Date());
     if (daysLeft < 0) return { text: `Overdue by ${Math.abs(daysLeft)} days!`, color: "text-red-600 font-bold" };
     if (daysLeft <= 30) return { text: `${daysLeft} days left (Urgent)`, color: "text-red-500 font-bold" };
@@ -100,6 +149,7 @@ function App() {
         method: 'POST',
         body: formData,
       });
+
       const result = await response.json();
 
       if (response.ok) {
@@ -180,34 +230,15 @@ function App() {
         {activeRole === 'Driver' && (
           <>
             <div className="mb-8 flex justify-center">
-              <div className="bg-[#1a0033]/80 p-4 rounded-2xl border border-[#7c3aed]/30 inline-flex items-center gap-4">
-                <label className="text-lg font-medium">Select Vehicle:</label>
-                <select
-                  value={selectedVehicleId}
-                  onChange={(e) => setSelectedVehicleId(e.target.value)}
-                  className="px-6 py-3 bg-[#2a1f4a] rounded-xl border border-[#7c3aed]/40 text-white text-lg focus:outline-none focus:border-[#a78bfa]"
-                >
-                  <option value="city_cruiser">City Cruiser (YF-4872)</option>
-                  <option value="highway_star">Highway Star (CU-7286)</option>
-                  <option value="urban_runner">Urban Runner (NO-6379)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="bg-[#1a0033]/80 p-6 rounded-2xl border border-[#7c3aed]/30 mb-10">
-              <h2 className="text-xl font-semibold mb-4 flex items-center gap-3">
-                <Gauge className="text-[#a78bfa] w-6 h-6" /> Current Driving Mode - {currentVehicle.name || selectedVehicleId.replace('_', ' ')}
-              </h2>
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
-                <div className="flex bg-[#0f001a] rounded-full p-1 w-fit">
-                  <button onClick={() => setIsHighway(false)} className={`px-8 py-3 rounded-full transition-all ${!isHighway ? 'bg-[#a78bfa] text-black font-bold shadow-lg' : 'text-gray-300 hover:bg-[#7c3aed]/30'}`}>City</button>
-                  <button onClick={() => setIsHighway(true)} className={`px-8 py-3 rounded-full transition-all ${isHighway ? 'bg-[#a78bfa] text-black font-bold shadow-lg' : 'text-gray-300 hover:bg-[#7c3aed]/30'}`}>Highway</button>
-                </div>
-                <div className="text-right text-sm whitespace-nowrap">
-                  <p>Temp threshold: <span className="font-bold">{tempThreshold}°C</span></p>
-                  <p className="text-green-400 mt-1">Context-aware evaluation active</p>
-                </div>
-              </div>
+              <select 
+                value={selectedVehicleId}
+                onChange={(e) => setSelectedVehicleId(e.target.value)}
+                className="px-6 py-3 bg-[#2a1f4a] rounded-xl text-lg border border-[#7c3aed]"
+              >
+                <option value="city_cruiser">City Cruiser</option>
+                <option value="highway_star">Highway Star</option>
+                <option value="urban_runner">Urban Runner</option>
+              </select>
             </div>
 
             <div className="flex justify-center mb-12">
@@ -407,11 +438,11 @@ function App() {
               <div className="h-[500px] sm:h-[600px] md:h-[700px] lg:h-[800px] rounded-xl overflow-hidden border border-gray-700 shadow-inner relative">
                 <MapContainer center={[11.0168, 76.9558]} zoom={14} style={{ height: '100%', width: '100%' }}>
                   <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    attribution='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   />
                   <Marker position={[11.0168, 76.9558]}>
-                    <Popup>Current Location</Popup>
+                    <Popup>Current Vehicle Location</Popup>
                   </Marker>
                 </MapContainer>
               </div>
@@ -446,6 +477,46 @@ function App() {
               </div>
             </div>
 
+            {/* New: Upcoming & Overdue Maintenance Card */}
+            <div className="bg-gradient-to-br from-[#1e1640] to-[#2a1f4a] p-8 rounded-2xl border border-[#4a3a7a]/60 shadow-2xl">
+              <h3 className="text-2xl font-bold text-[#d1b4ff] mb-6 flex items-center gap-3">
+                <AlertTriangle className="w-8 h-8 text-yellow-400" /> Upcoming & Overdue Maintenance
+              </h3>
+
+              {upcomingServices.length === 0 ? (
+                <p className="text-gray-400 text-center py-10">No upcoming or overdue maintenance found</p>
+              ) : (
+                <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
+                  {upcomingServices.map((service, index) => (
+                    <div 
+                      key={index}
+                      className={`p-5 rounded-xl border-l-4 flex justify-between items-center ${
+                        service.overdue ? 'bg-red-950/30 border-red-600' :
+                        service.urgent ? 'bg-orange-950/20 border-orange-500' :
+                        'bg-green-950/20 border-green-600'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-medium text-lg">{service.vehicle} – {service.service}</p>
+                        <p className="text-sm text-gray-300 mt-1">
+                          {service.overdue 
+                            ? `Overdue by ${Math.abs(service.daysLeft)} days!` 
+                            : service.daysLeft 
+                              ? `${service.daysLeft} days left` 
+                              : `Due at ${service.dueKm.toLocaleString()} km`}
+                        </p>
+                      </div>
+                      <div className="text-right text-sm">
+                        {service.dueKm && <p>{service.dueKm.toLocaleString()} km</p>}
+                        {service.dueDate && <p>{service.dueDate}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Fleet Health Trend */}
             <div className="bg-gradient-to-br from-[#1e1640] to-[#2a1f4a] p-6 md:p-8 rounded-2xl border border-[#4a3a7a]/60 shadow-2xl">
               <h3 className="text-2xl font-bold text-[#d1b4ff] mb-6">Fleet Health Trend</h3>
               <p className="text-xl mb-6">Average Health: <span className="font-bold text-[#c084fc]">{avgHealth}%</span></p>
@@ -469,7 +540,7 @@ function App() {
 
       {/* Full-screen Vehicle Details Modal */}
       {selectedVehicle && vehiclesData[selectedVehicle] && (
-        <div className="fixed inset-0 bg-black/98 flex items-center justify-center z-[2000] p-4">
+        <div className="fixed inset-0 bg-black/95 flex items-center justify-center z-[1000] p-4">
           <div className="bg-[#0b001a] border border-[#7c3aed]/70 rounded-2xl w-full max-w-6xl h-[95vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#4a3a7a] px-8 py-6 bg-[#1a0033]">
               <h2 className="text-4xl font-bold text-[#a78bfa]">

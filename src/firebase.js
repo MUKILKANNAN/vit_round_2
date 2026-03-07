@@ -1,17 +1,22 @@
-// src/firebase.js
+// Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
-import { getDatabase } from "firebase/database";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
 
-// Your exact config from screenshot
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "AIzaSyAItazSyAFLy9bAtMH8jRQXuA0y1hBhN8A",
-  authDomain: "vehicle-health-monitor-e7d040.firebaseapp.com",
-  databaseURL: "https://vehicle-health-monitor-e7d040-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "vehicle-health-monitor-e7d040",
-  storageBucket: "vehicle-health-monitor-e7d040.firebasestorage.app",
-  messagingSenderId: "281653831294",
-  appId: "1:281653831294:web:533b8a5b5d9b1e3d2f3d3a"
+  apiKey: "AIzaSyAxFL9bAT0tN8JjRUaXSQ4UoyD1H2h8AVs",
+  authDomain: "vehicle-health-monitor-e7d40.firebaseapp.com",
+  databaseURL: "https://vehicle-health-monitor-e7d40-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "vehicle-health-monitor-e7d40",
+  storageBucket: "vehicle-health-monitor-e7d40.firebasestorage.app",
+  messagingSenderId: "201653815294",
+  appId: "1:201653815294:web:533b9a5b91e7b1e83de2af",
+  measurementId: "G-8216R2XK3M"
 };
 
+// Initialize Firebase
 const app = initializeApp(firebaseConfig);
-export const db = getDatabase(app);
+const analytics = getAnalytics(app);
